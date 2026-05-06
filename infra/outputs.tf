@@ -1,13 +1,13 @@
-output "data_pipeline_bucket_name" {
-  value = aws_s3_bucket.data_pipeline.id
+output "s3_bucket_name" {
+  value = aws_s3_bucket.data_pipeline.bucket
 }
 
-output "data_pipeline_bucket_arn" {
+output "s3_bucket_arn" {
   value = aws_s3_bucket.data_pipeline.arn
 }
 
-output "glue_script_placeholder_s3_uri" {
-  value = "s3://${aws_s3_bucket.data_pipeline.bucket}/scripts/glue_script_placeholder.py"
+output "glue_script_s3_uri" {
+  value = "s3://${aws_s3_bucket.data_pipeline.bucket}/scripts/glue_script.py"
 }
 
 output "glue_job_name" {
@@ -19,11 +19,7 @@ output "glue_job_arn" {
 }
 
 output "glue_job_role_arn" {
-  value = aws_iam_role.glue_job_role.arn
-}
-
-output "glue_job_role_name" {
-  value = aws_iam_role.glue_job_role.name
+  value = aws_iam_role.glue_job.arn
 }
 
 output "random_suffix" {

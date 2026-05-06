@@ -19,10 +19,10 @@ provider "aws" {
 # ── S3 bucket for tfstate ─────────────────────────────────────────────────────
 
 resource "aws_s3_bucket" "tfstate" {
-  bucket = "tfstate-etl-spark-pipeline-ptxfb0cd"
+  bucket = "tfstate-etl-spark-pipeline-r3abkdxj"
   force_destroy = true
   tags = {
-    Name        = "tfstate-etl-spark-pipeline-ptxfb0cd"
+    Name        = "tfstate-etl-spark-pipeline-r3abkdxj"
     ManagedBy   = "terraform-bootstrap"
     Project     = "etl-spark-pipeline"
   }
@@ -58,7 +58,7 @@ resource "aws_s3_bucket_public_access_block" "tfstate" {
 # ── DynamoDB table for state locking ──────────────────────────────────────────
 
 resource "aws_dynamodb_table" "tflock" {
-  name         = "tflock-etl-spark-pipeline-ptxfb0cd"
+  name         = "tflock-etl-spark-pipeline-r3abkdxj"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "LockID"
 
@@ -68,7 +68,7 @@ resource "aws_dynamodb_table" "tflock" {
   }
 
   tags = {
-    Name        = "tflock-etl-spark-pipeline-ptxfb0cd"
+    Name        = "tflock-etl-spark-pipeline-r3abkdxj"
     ManagedBy   = "terraform-bootstrap"
     Project     = "etl-spark-pipeline"
   }
