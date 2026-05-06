@@ -5,10 +5,10 @@
 # ─────────────────────────────────────────────────────────────────────────────
 terraform {
   backend "s3" {
-    bucket         = "tfstate-etl-spark-pipeline-09sacku6"
+    bucket         = "tfstate-etl-spark-pipeline-ptxfb0cd"
     key            = "infra/terraform.tfstate"
     region         = "us-east-1"
-    dynamodb_table = "tflock-etl-spark-pipeline-09sacku6"
+    dynamodb_table = "tflock-etl-spark-pipeline-ptxfb0cd"
     encrypt        = true
   }
 }
@@ -25,11 +25,6 @@ terraform {
     random = {
       source  = "hashicorp/random"
       version = "~> 3.6"
-    }
-
-    local = {
-      source  = "hashicorp/local"
-      version = "~> 2.5"
     }
   }
 }
@@ -67,36 +62,31 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "data_pipeline" {
   }
 }
 
-resource "local_file" "glue_test_script" {
-  filename = "${path.module}/glue_test_script.py"
-  content  = <<-EOF
-import sys
-from pyspark.context import SparkContext
-from awsglue.context import GlueContext
-from awsglue.job import Job
-from awsglue.utils import getResolvedOptions
-
-args = getResolvedOptions(sys.argv, ["JOB_NAME"])
-sc = SparkContext()
-glueContext = GlueContext(sc)
-job = Job(glueContext)
-job.init(args["JOB_NAME"], args)
-
-print("Hello from TEST script")
-
-job.commit()
-EOF
-}
-
-resource "aws_s3_object" "glue_test_script" {
+resource "aws_s3_object" "glue_script_placeholder" {
   bucket       = aws_s3_bucket.data_pipeline.id
-  key          = "scripts/glue_test_script.py"
-  source       = local_file.glue_test_script.filename
+  key          = "scripts/glue_script_placeholder.py"
+  content      = <<-EOT
+print("Hello from TEST script")
+EOT
   content_type = "text/x-python"
 }
 
+resource "aws_s3_object" "temp_prefix_marker" {
+  bucket       = aws_s3_bucket.data_pipeline.id
+  key          = "temp/.keep"
+  content      = ""
+  content_type = "text/plain"
+}
+
+resource "aws_s3_object" "output_prefix_marker" {
+  bucket       = aws_s3_bucket.data_pipeline.id
+  key          = "output/.keep"
+  content      = ""
+  content_type = "text/plain"
+}
+
 resource "aws_iam_role" "glue_job_role" {
-  name = "api-to-s3-etl-${random_string.suffix.result}-role"
+  name = "api-to-s3-etl-role-${random_string.suffix.result}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -119,23 +109,31 @@ resource "aws_iam_role_policy_attachment" "glue_service_role" {
 }
 
 resource "aws_iam_role_policy" "glue_s3_access" {
-  name = "api-to-s3-etl-${random_string.suffix.result}-s3-access"
+  name = "api-to-s3-etl-s3-access-${random_string.suffix.result}"
   role = aws_iam_role.glue_job_role.id
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
-        Sid    = "AllowBucketReadWrite"
+        Sid    = "AllowBucketList"
+        Effect = "Allow"
+        Action = [
+          "s3:ListBucket"
+        ]
+        Resource = [
+          aws_s3_bucket.data_pipeline.arn
+        ]
+      },
+      {
+        Sid    = "AllowObjectReadWrite"
         Effect = "Allow"
         Action = [
           "s3:GetObject",
           "s3:PutObject",
-          "s3:DeleteObject",
-          "s3:ListBucket"
+          "s3:DeleteObject"
         ]
         Resource = [
-          aws_s3_bucket.data_pipeline.arn,
           "${aws_s3_bucket.data_pipeline.arn}/*"
         ]
       }
@@ -147,16 +145,16 @@ resource "aws_glue_job" "api_to_s3_etl" {
   name              = "api-to-s3-etl-${random_string.suffix.result}"
   role_arn          = aws_iam_role.glue_job_role.arn
   glue_version      = "5.0"
-  worker_type       = "G.1X"
   number_of_workers = 2
+  worker_type       = "G.1X"
   timeout           = 60
   max_retries       = 0
   execution_class   = "STANDARD"
 
   command {
     name            = "glueetl"
-    script_location = "s3://${aws_s3_bucket.data_pipeline.bucket}/scripts/${aws_s3_object.glue_test_script.key}"
     python_version  = "3"
+    script_location = "s3://${aws_s3_bucket.data_pipeline.bucket}/scripts/glue_script_placeholder.py"
   }
 
   default_arguments = {
@@ -167,16 +165,12 @@ resource "aws_glue_job" "api_to_s3_etl" {
     "--enable-metrics"                   = ""
     "--enable-auto-scaling"              = "true"
     "--output_path"                      = "s3://${aws_s3_bucket.data_pipeline.bucket}/output/"
-    "--api_endpoint"                     = var.api_endpoint
-  }
-
-  execution_property {
-    max_concurrent_runs = 1
   }
 
   depends_on = [
-    aws_s3_bucket.data_pipeline,
-    aws_s3_object.glue_test_script,
+    aws_s3_object.glue_script_placeholder,
+    aws_s3_bucket_versioning.data_pipeline,
+    aws_s3_bucket_server_side_encryption_configuration.data_pipeline,
     aws_iam_role_policy_attachment.glue_service_role,
     aws_iam_role_policy.glue_s3_access
   ]
