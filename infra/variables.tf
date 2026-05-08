@@ -1,4 +1,4 @@
 variable "aws_region" {
-  description = "AWS region for deployment"
   type        = string
+  description = "AWS region to deploy into."
 }
